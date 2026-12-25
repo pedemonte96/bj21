@@ -399,6 +399,40 @@ function Trend({
     </div>
   );
 }
+// Unconditional fresh-shoe round probabilities, including skipped naturals
+// and dealer blackjacks resolved before a decision under peek rules.
+function casinoBaseline(chart: Chart) {
+  const { r, e, rows } = chart;
+  if (rows.size !== e.groups.size || !e.groups.size) return null;
+  const decks = Number(r.decks) || 1, finite = r.decks !== "∞";
+  const counts = [0, ...Array(9).fill(4 * decks), 16 * decks];
+  let eligible = 0, automatic = 0, decisionEV = 0;
+  for (const d of ranks) for (let a = 1; a <= 10; a++) for (let b = a; b <= 10; b++) {
+    const c = [...counts];
+    let n = 52 * decks, p = a === b ? 1 : 2;
+    for (const v of [d, a, b]) {
+      p *= c[v] / n;
+      if (finite) { c[v]--; n--; }
+    }
+    const bj = (d === 1 ? c[10] : d === 10 ? c[1] : 0) / n;
+    if (a === 1 && b === 10) {
+      automatic += p * (1 - bj) * (r.payout === "3:2" ? 1.5 : 1.2);
+    } else if (r.hole === "Peek" && r.surrender !== "Early") {
+      eligible += p * (1 - bj);
+      automatic -= p * bj;
+    } else eligible += p;
+  }
+  for (const [key, group] of e.groups) {
+    const row = rows.get(key);
+    if (!row) return null;
+    for (let i = 0; i < group.length; i++) {
+      const v = r.strategy === "Basic" ? row.ev : row.variants[i];
+      if (!v) return null;
+      decisionEV += group[i].p * v[best(v)]!;
+    }
+  }
+  return { edge: -(automatic + eligible * decisionEV), eligible };
+}
 export function Analytics({
   entries,
   chart,
@@ -455,6 +489,7 @@ export function Analytics({
     .sort((a, b) => b.loss - a.loss)
     .slice(0, 6);
   const active = id === ruleId(chart.r);
+  const baseline = active ? casinoBaseline(chart) : null;
   const random = history.filter((x) => (x.mode === "Random" || x.mode === "Exam") && x.cards.length === 2);
   const due = [...groups.values()].filter((g) => mastery(g).overdue).length;
   return (
@@ -510,6 +545,8 @@ export function Analytics({
         <>
           <div className="kpis">
             {Object.entries({
+              "Optimal house edge": baseline ? pct(baseline.edge, 2) : "—",
+              "Estimated casino loss": baseline && Number.isFinite(st.cost) ? pct(baseline.edge + baseline.eligible * st.cost, 2) : "—",
               "Standardized loss": pct(st.cost, 2),
               "Standardized accuracy": pct(st.natural),
               Decisions: st.n,
@@ -534,7 +571,7 @@ export function Analytics({
           <details>
             <summary>How to read these numbers</summary>
             <p>
-              Standardized estimates use each deal’s natural probability divided
+              Optimal house edge includes player naturals and automatic dealer blackjack outcomes. Estimated casino loss adds your standardized opening-decision loss multiplied by the probability of reaching a decision. Both assume optimal continuation, a fresh shoe and the active rules; split EV is approximate. They are expected losses per initial wager, not realized results.\n            </p><p>\n              Standardized estimates use each deal’s natural probability divided
               by its training probability. They exclude drills and follow-up
               hits. Estimates can fluctuate with limited data. Mastery requires four successful spaced recalls without a subsequent mistake. One unit
               is the initial stake.
