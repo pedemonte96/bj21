@@ -78,6 +78,7 @@ export function stats(a: History) {
     record,
     median: (ms[Math.floor(n / 2)] + ms[Math.ceil(n / 2) - 1]) / 2000,
     p90: ms[Math.ceil(n * 0.9) - 1] / 1000,
+    p95: ms[Math.ceil(n * 0.95) - 1] / 1000,
     natural: weightedRight / w,
     cost: weightedLoss / w,
   };
@@ -91,6 +92,21 @@ export function groupHistory(a: History) {
   }
   return m;
 }
+// Review intervals are reconstructed from saved decisions; no storage migration.
+export function mastery(history: History, now = Date.now()) {
+  const intervals = [0, 60_000, 600_000, 86_400_000, 259_200_000, 604_800_000];
+  let level = 0, due = 0;
+  for (const e of history) {
+    if (!correct(e)) level = 0;
+    else if (e.time >= due) {
+      level = Math.min(level + 1, intervals.length - 1);
+      due = e.time + intervals[level];
+      continue;
+    } else continue;
+    due = e.time;
+  }
+  return { level, due, overdue: now >= due, mastered: level >= 4 };
+}
 export function distribution(
   pool: Spot[],
   history: History,
@@ -99,6 +115,8 @@ export function distribution(
 ) {
   const groups = groupHistory(history);
   const weights = new Map<string, number>();
+  const mass = new Map<string, number>();
+  for (const s of pool) mass.set(s.key, (mass.get(s.key) ?? 0) + s.p);
   const raw = pool.map((s) => {
     if (!weights.has(s.key)) {
       let count = 0,
@@ -117,10 +135,12 @@ export function distribution(
       );
       weights.set(
         s.key,
-        0.025 + (0.15 + mistakes * 0.35 + loss * 18) / (count + 1) + due * 0.1,
+        0.025 + (0.15 + mistakes * 0.35 + loss * 18) / (count + 1) + due * 0.1 +
+          (mastery(groups.get(s.key) ?? [], now).overdue ? 0.25 : 0),
       );
     }
-    return weights.get(s.key)! * s.p;
+    // A uniform-cell component ensures rare cells receive meaningful coverage.
+    return weights.get(s.key)! * (0.8 * s.p + 0.2 * s.p / mass.get(s.key)! / mass.size);
   });
   const norm = raw.reduce((a, b) => a + b, 0),
     alpha = intensity / 100;
@@ -141,11 +161,9 @@ export function draw(
   key?: string,
 ) {
   const list = key ? pool.filter((s) => s.key === key) : pool;
-  const probs = distribution(
-    list,
-    history,
-    mode === "Adaptive" ? settings.intensity : key ? 100 : 0,
-  );
+  const probs = key
+    ? list.map((s) => s.p / list.reduce((sum, x) => sum + x.p, 0))
+    : distribution(list, history, mode === "Adaptive" ? settings.intensity : 0);
   const index = sample(probs);
   return { ...list[index], q: probs[index] };
 }

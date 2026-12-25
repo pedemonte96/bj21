@@ -309,6 +309,7 @@ function Trainer({
           <button
             className="bare"
             aria-label="How to practice"
+            disabled={examMode && !review}
             onClick={() => setHelp(true)}
           >
             <Info />
@@ -519,7 +520,7 @@ function Trainer({
             fresh shoe. Tens include J, Q and K.
           </p>
           <p>
-            Adaptive mode revisits frequent, costly and overdue mistakes. Random
+            Adaptive mode revisits frequent, costly and overdue mistakes, with spaced recalls and extra coverage of rare hands. Random
             uses natural probabilities. Exam deals 20 random hands and delays
             feedback. Stay on Practice for an unassisted score.
           </p>

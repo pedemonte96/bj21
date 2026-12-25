@@ -14,6 +14,7 @@ import {
 } from "./engine";
 import {
   groupHistory,
+  mastery,
   modes,
   pct,
   stats,
@@ -126,6 +127,7 @@ function Matrix({
             <option>Accuracy</option>
             <option>EV loss</option>
             <option>Attempts</option>
+            <option>Mastery</option>
           </select>
         )}
       </div>
@@ -148,13 +150,14 @@ function Matrix({
                     c = rows.get(k),
                     st = stats(m.get(k) || []);
                   const action = c ? best(c.ev) : null;
-                  const score =
+                  const review = mastery(m.get(k) || []);
+                  const score = metric === "Mastery" ? review.level / 5 :
                     metric === "Accuracy"
                       ? st.accuracy
                       : metric === "EV loss"
                         ? 1 - Math.min(1, st.loss * 10)
                         : Math.min(1, st.n / 10);
-                  const val =
+                  const val = metric === "Mastery" ? review.level + "/5" :
                     metric === "Attempts"
                       ? st.n
                       : metric === "Accuracy"
@@ -203,8 +206,8 @@ function Matrix({
             ? "lower loss"
             : metric === "Accuracy"
               ? "higher accuracy"
-              : "more attempts"}
-          . {metric !== "Attempts" ? "Values in percent. " : ""}Dots mark
+              : metric === "Mastery" ? "higher spaced recall level" : "more attempts"}
+          . {metric === "Accuracy" || metric === "EV loss" ? "Values in percent. " : ""}Dots mark
           untested hands.
         </p>
       ) : (
@@ -231,6 +234,7 @@ function Matrix({
             {s.n} attempts · {pct(s.accuracy)} correct · {pct(s.loss, 2)} mean
             EV loss
           </p>
+          {heat && <p>Recall level {mastery(a).level}/5 · {mastery(a).overdue ? "Review due" : "Next review " + new Date(mastery(a).due).toLocaleString()}</p>}
           {row ? (
             <>
               {r.strategy === "Composition" ? (
@@ -392,7 +396,7 @@ export function Analytics({
   const st = stats(history),
     groups = groupHistory(history);
   const mastered = [...groups.values()].filter(
-    (g) => g.length >= 10 && stats(g.slice(-10)).accuracy >= 0.9,
+    (g) => mastery(g).mastered,
   ).length;
   const buckets = new Map<string, History>();
   for (const x of history) {
@@ -436,6 +440,8 @@ export function Analytics({
     .sort((a, b) => b.loss - a.loss)
     .slice(0, 6);
   const active = id === ruleId(chart.r);
+  const random = history.filter((x) => (x.mode === "Random" || x.mode === "Exam") && x.cards.length === 2);
+  const due = [...groups.values()].filter((g) => mastery(g).overdue).length;
   return (
     <>
       <div className="heading">
@@ -492,13 +498,15 @@ export function Analytics({
               "Standardized loss": pct(st.cost, 2),
               "Standardized accuracy": pct(st.natural),
               Decisions: st.n,
-              Mastery: pct(mastered / chart.e.groups.size),
+              Mastery: active ? pct(mastered / chart.e.groups.size) : "—",
+              Coverage: active ? pct(groups.size / chart.e.groups.size) : "—",
+              "Reviews due (seen)": due,
               "Mean loss": pct(st.loss, 2),
               Accuracy: pct(st.accuracy),
               "Total loss": st.total.toFixed(2) + " u",
               "Streak / best": st.streak + " / " + st.record,
               "Median time": st.median.toFixed(2) + " s",
-              "90th percentile": st.p90.toFixed(2) + " s",
+              "95th percentile": st.p95.toFixed(2) + " s",
               "Cells seen": groups.size,
               Mastered: mastered,
             }).map(([k, v]) => (
@@ -513,11 +521,18 @@ export function Analytics({
             <p>
               Standardized estimates use each deal’s natural probability divided
               by its training probability. They exclude drills and follow-up
-              hits. Estimates can fluctuate with limited data. A cell counts as
-              mastered with 9 or more correct in its last 10 attempts. One unit
+              hits. Estimates can fluctuate with limited data. Mastery requires four successful spaced recalls without a subsequent mistake. One unit
               is the initial stake.
             </p>
           </details>
+          <h2>Random / exam benchmark</h2>
+          <div className="box">
+            <p>Opening decisions only; adaptive and drill results excluded. Windows require the full sample.</p>
+            {[50, 100, 500].map((n) => {
+              const s = stats(random.slice(-n));
+              return <div className="row" key={n}><span>Last {n} ({Math.min(n, random.length)}/{n})</span><b>{random.length < n ? "—" : pct(s.accuracy) + " · " + pct(s.loss, 2) + " loss · " + s.median.toFixed(1) + " s"}</b></div>;
+            })}
+          </div>
           <h2>Progress</h2>
           <p>
             {buckets.size === 1
