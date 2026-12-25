@@ -1,0 +1,13 @@
+{
+  "name": "BJ21 · Blackjack Trainer",
+  "short_name": "BJ21",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#0c1213",
+  "theme_color": "#0c1213",
+  "display": "standalone",
+  "icons": [
+    { "src": "/small.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/large.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
