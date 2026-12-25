@@ -345,7 +345,7 @@ function Trend({
     <div className="box trend">
       <div className="row">
         <h3>{title}</h3>
-        <b>{selected ? fmt(selected.v) : fmt(data.at(-1)!)}</b>
+        <b>{selected && <small style={{ marginRight: 6 }}>{labels[selected.i]}</small>}{selected ? fmt(selected.v) : fmt(data.at(-1)!)}</b>
       </div>
       {points.length ? (
         <>
@@ -380,23 +380,17 @@ function Trend({
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              points={points.map((p) => p.x + "," + p.y).join(" ")}
+              points={points.length === 1 ? (points[0].x - 2) + "," + points[0].y + " " + (points[0].x + 2) + "," + points[0].y : points.map((p) => p.x + "," + p.y).join(" ")}
             />
-            {points.map((p) => (
-              <circle key={p.i} cx={p.x} cy={p.y} r="3" fill="currentColor">
-                <title>
-                  {labels[p.i]} · {fmt(p.v)}
-                </title>
-              </circle>
-            ))}
+
             {selected && (
               <g pointerEvents="none">
                 <path d={"M" + selected.x + " 10V78"} stroke="currentColor" strokeOpacity=".5" strokeDasharray="3 3" />
-                <circle cx={selected.x} cy={selected.y} r="5" fill="currentColor" stroke="#0c1213" strokeWidth="1.5" />
+
               </g>
             )}
           </svg>
-          {selected && <div className="row" aria-live="polite"><small>{labels[selected.i]}</small><b>{fmt(selected.v)}</b></div>}
+
 
         </>
       ) : (
@@ -429,36 +423,26 @@ export function Analytics({
   const mastered = [...groups.values()].filter(
     (g) => mastery(g).mastered,
   ).length;
-  const buckets = new Map<string, History>();
-  for (const x of history) {
-    const k = new Date(x.time).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "2-digit",
-    });
-    if (!buckets.has(k)) buckets.set(k, []);
-    buckets.get(k)!.push(x);
-  }
-  const chunks: History[] = [],
-    labels: string[] = [];
-  if (buckets.size === 1) {
-    const size = Math.max(1, Math.ceil(history.length / 20));
-    for (let i = 0; i < st.n; i += size) {
-      chunks.push(history.slice(i, i + size));
-      labels.push("#" + (i + 1));
-    }
-  } else {
-    const span = Math.ceil(buckets.size / 30);
-    let i = 0;
-    for (const [date, values] of buckets) {
-      if (i++ % span === 0) {
-        chunks.push([]);
-        labels.push(date);
-      }
-      chunks.at(-1)!.push(...values);
-    }
-  }
-  const series = chunks.map(stats);
+  // Normalized exponential weights avoid a zero-valued initialization prior.
+  // Standardized metrics use self-normalized importance sampling (p/q).
+  const decay = Math.pow(0.5, 1 / 50);
+  let count = 0, right = 0, time = 0, mass = 0, weightedRight = 0, weightedLoss = 0;
+  const labels = history.map((_, i) => "#" + (i + 1));
+  const series = history.map((x) => {
+    count = decay * count + 1;
+    right = decay * right + Number(correct(x));
+    time = decay * time + x.ms / 1000;
+    const w = x.q > 0 && x.p > 0 && x.mode !== "Drill" && x.cards.length === 2 ? x.p / x.q : 0;
+    mass = decay * mass + w;
+    weightedRight = decay * weightedRight + w * Number(correct(x));
+    weightedLoss = decay * weightedLoss + w * x.loss;
+    return {
+      cost: mass > 0 ? weightedLoss / mass : NaN,
+      natural: mass > 0 ? weightedRight / mass : NaN,
+      accuracy: right / count,
+      time: time / count,
+    };
+  });
   const pool = chart.e.pool;
   const costly = [...groups]
     .map(([key, g]) => ({
@@ -566,13 +550,10 @@ export function Analytics({
           </div>
           <h2>Progress</h2>
           <p>
-            {buckets.size === 1
-              ? "By decision block today or on the selected day"
-              : "By practice day, grouped for long histories"}
-            . Values show the latest block.
+            Exponentially weighted trends, updated after each decision. Half-life: 50 attempts. Standardized estimates correct for sampling probabilities; early estimates may be noisy.
           </p>
           <div className="two">
-            {(["cost", "natural", "accuracy", "median"] as const).map(
+            {(["cost", "natural", "accuracy", "time"] as const).map(
               (k, i) => (
                 <Trend
                   key={k}
@@ -581,7 +562,7 @@ export function Analytics({
                       "Standardized EV loss",
                       "Standardized accuracy",
                       "Practice accuracy",
-                      "Median time",
+                      "Mean decision time",
                     ][i]
                   }
                   unit={i === 3 ? "s" : "%"}
