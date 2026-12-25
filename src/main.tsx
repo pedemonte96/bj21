@@ -86,7 +86,7 @@ function App({ original }: { original: Data }) {
           </nav>
           <div className="topLabel">
             <span className="dot" />
-            {store.enabled ? store.status : "Local practice"}
+            Local practice
           </div>
         </div>
       </header>

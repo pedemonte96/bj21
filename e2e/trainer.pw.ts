@@ -4,6 +4,15 @@ test("mobile practice, exam, targeted review, offline persistence and filters", 
   context,
 }) => {
   const errors: string[] = [];
+  const writes: string[] = [];
+  context.on("request", (req) => {
+    if (
+      req.method() !== "GET" ||
+      new URL(req.url()).pathname.startsWith("/api/")
+    )
+      writes.push(req.url());
+  });
+  await page.addInitScript(() => localStorage.setItem("bj21.enabled", "yes"));
   page.on("pageerror", (e) => errors.push(e.message));
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
@@ -78,5 +87,6 @@ test("mobile practice, exam, targeted review, offline persistence and filters", 
   await button("Stand").click();
   await button("Analytics").click();
   await expect(page.locator(".kpis div").nth(2).locator("b")).toHaveText("1");
+  expect(writes).toEqual([]);
   expect(errors).toEqual([]);
 });

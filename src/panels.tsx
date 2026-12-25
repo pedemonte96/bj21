@@ -749,8 +749,8 @@ export function Settings({ store }: { store: Store }) {
           <div className="box">
             <h2>Practice data</h2>
             <p>
-              {store.data.entries.length} decisions saved on this device. Export
-              JSON to keep a full backup. Imports merge by ID and restore
+              {store.data.entries.length} decisions saved on this device only.
+              Export JSON to keep a full backup. Imports merge by ID and restore
               settings.
             </p>
             <div className="tools">
@@ -781,43 +781,6 @@ export function Settings({ store }: { store: Store }) {
               </label>
             </div>
             <p role="status">{msg}</p>
-            <h3>Private GitHub sync</h3>
-            <p>{store.status}</p>
-            {store.enabled ? (
-              <div className="tools">
-                <button onClick={() => store.sync()}>Sync now</button>
-                <button onClick={store.disconnect}>Sign out</button>
-              </div>
-            ) : (
-              <details>
-                <summary>Connect this device</summary>
-                <p>
-                  Requires a configured private data repository. Enter your BJ21
-                  sync key here. Never enter a GitHub token.
-                </p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const el = e.currentTarget.elements.namedItem(
-                      "key",
-                    ) as HTMLInputElement;
-                    if (el.value && !/^(gh[pousr]_|github_pat_)/.test(el.value))
-                      store.sync(el.value);
-                    el.value = "";
-                  }}
-                >
-                  <input
-                    type="password"
-                    name="key"
-                    placeholder="BJ21 sync key"
-                    aria-label="BJ21 sync key"
-                    minLength={20}
-                    required
-                  />
-                  <button>Connect</button>
-                </form>
-              </details>
-            )}
           </div>
         </section>
       </div>

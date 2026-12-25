@@ -37,24 +37,15 @@ Every decision has an ID, timestamp, visible ranks, chosen and optimal actions, 
 
 Use Settings → JSON for backups. Import merges IDs and restores the backed-up settings. CSV is intended for analysis and contains all decisions. The app works with no secrets or server configuration.
 
-## Optional private sync
-
-The public site works independently on each device. To share your own history across devices, configure the single-owner sync endpoint once.
-
-1. [Create a private repository](https://github.com/new?name=bj21-data) named `pedemonte96/bj21-data` with a README and a `main` branch. Keep it private and separate from this deployment.
-2. [Create a fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) limited to that single private repository, with Contents read and write. No access to this public repository is needed.
-3. In the Vercel project’s **Production** environment variables, set `BJ21_GITHUB_TOKEN` to that token and `BJ21_SYNC_KEY` to a separate, random password-manager-generated key of at least 32 characters. Keep both secret. Never prefix either with VITE_. Redeploy the GitHub build.
-4. In BJ21 → Settings → Private GitHub sync, enter only the sync key on each trusted device. This merges that device’s decisions into the private history. Sign out before giving another person access to the device. Signing out leaves local files intact.
-
-The API verifies that the target is private and uses a signed, HTTP-only, secure 30-day cookie. Monthly files live under `decisions/YYYY-MM.json`. Rules are embedded in decisions. Presets and preferences are stored in `settings.json` using the most recent settings timestamp. Pending decisions sync in batches while open, on reconnect and on returning to the app. Use Sync now before switching devices. Writes include the previous blob SHA to prevent stale overwrites. A conflicting sync is retried on the next cycle. Large monthly histories may hit the serverless response limit. Local export remains available.
+Practice history and settings stay on the device. BJ21 has no sync endpoint. To move history to another browser or device, export a JSON backup and import it there.
 
 ## Development
 
-Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Dev and production builds first generate the default EV table. A plain Vite server runs the local-only app. Vercel hosts the optional API.
+Use Node 24 and npm. Run `npm ci`, then `npm run dev`. Dev and production builds first generate the default EV table. The build is fully static and requires no API or environment variables.
 
-- `npm test` runs engine, sampling, backup and sync tests.
+- `npm test` runs engine, sampling and backup tests.
 - `npm run build` type-checks, bundles the UI, generates installation icons and creates a versioned offline cache.
 - `npx playwright install chromium` then `npm run e2e` exercises the production build. Set CHROMIUM_PATH to use a system Chromium.
 - `npm run preview` serves the production bundle locally.
 
-Deploy by importing this GitHub repository as a Vite project with production branch main. Keep the data repository disconnected from deployment hooks.
+Deploy by importing this GitHub repository as a Vite project with production branch main.
