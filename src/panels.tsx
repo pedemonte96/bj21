@@ -316,6 +316,7 @@ function Trend({
   unit?: string;
   labels: string[];
 }) {
+  const [hover, setHover] = useState<number | null>(null);
   const data = series.filter(Number.isFinite);
   const min = Math.min(...data),
     max = Math.max(...data);
@@ -329,15 +330,33 @@ function Trend({
       i,
     }))
     .filter((p) => Number.isFinite(p.v));
+  const selected = points.find((p) => p.i === hover);
   return (
     <div className="box trend">
       <div className="row">
         <h3>{title}</h3>
-        <b>{fmt(data.at(-1)!)}</b>
+        <b>{selected ? fmt(selected.v) : fmt(data.at(-1)!)}</b>
       </div>
       {points.length ? (
         <>
-          <svg viewBox="0 0 300 88" aria-label={title} role="img">
+          <svg viewBox="0 0 300 88" aria-label={title} role="img"
+            style={{ touchAction: "pan-y", cursor: "crosshair" }}
+            onPointerMove={(event) => {
+              const svg = event.currentTarget;
+              const matrix = svg.getScreenCTM();
+              if (!matrix) return;
+              const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()).x;
+              setHover(points.reduce((a, b) => Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b).i);
+            }}
+            onPointerDown={(event) => {
+              const matrix = event.currentTarget.getScreenCTM();
+              if (!matrix) return;
+              const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()).x;
+              setHover(points.reduce((a, b) => Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b).i);
+            }}
+            onPointerLeave={(event) => { if (event.pointerType === "mouse") setHover(null); }}
+            onPointerCancel={() => setHover(null)}
+          >
             {[10, 44, 78].map((y) => (
               <path
                 key={y}
@@ -359,7 +378,14 @@ function Trend({
                 </title>
               </circle>
             ))}
+            {selected && (
+              <g pointerEvents="none">
+                <path d={"M" + selected.x + " 0V88"} stroke="currentColor" strokeOpacity=".5" strokeDasharray="3 3" />
+                <circle cx={selected.x} cy={selected.y} r="5" fill="currentColor" stroke="#0c1213" strokeWidth="1.5" />
+              </g>
+            )}
           </svg>
+          {selected && <div className="row" aria-live="polite"><small>{labels[selected.i]}</small><b>{fmt(selected.v)}</b></div>}
           <div className="row">
             <small>{labels[0]}</small>
             <small>
