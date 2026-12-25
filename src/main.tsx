@@ -115,7 +115,10 @@ function Trainer({
     [drill, setDrill] = useState<string>();
   function fresh(m: Mode = mode, key?: string) {
     const spot = draw(e.pool, history, m, settings, key);
-    return { ...spot, faces: deal([spot.d, ...spot.cards], r.decks) };
+    // Sampling uses unordered compositions. Vary the displayed order independently.
+    const faces = deal([spot.d, ...spot.cards], r.decks);
+    if (Math.random() < 0.5) [faces[1], faces[2]] = [faces[2], faces[1]];
+    return { ...spot, faces };
   }
   const [ended, setEnded] = useState("");
   const [spot, setSpot] = useState(() => fresh()),
@@ -204,21 +207,14 @@ function Trainer({
       const v = sample(nextProb(r, cards, d)),
         more = [...cards, v],
         desc = describe(more);
-      const visible = deal([d, ...more], r.decks);
-      while (
-        visible.length > 1 &&
-        r.decks === "1" &&
-        faces.includes(visible.at(-1)!)
-      ) {
-        visible[visible.length - 1] = deal([v], r.decks)[0];
-      }
+      const [extra] = deal([v], r.decks, faces);
       reset({
         cards: more,
         d,
         key: desc.name + " v " + face(d),
         q: 0,
         p: 0,
-        faces: [...faces, visible.at(-1)!],
+        faces: [...faces, extra],
       });
       if (desc.total >= 21)
         setEnded(

@@ -166,14 +166,16 @@ export function explanation(cards: number[], d: number, v: Values, r: Rules) {
     return "One more card is favorable enough to justify doubling the stake, even with no further hits.";
   if (a === "Stand")
     return total <= 16
-      ? "Against a weak upcard, taking another card risks busting more often than it helps."
+      ? "You win on a dealer bust. The chance of improving does not justify the risk of going over 21."
       : "Keeping " +
           total +
           " beats the average return from drawing another card.";
-  if (pair && d === 1 && r.hole === "ENHC")
+  if (pair && (d === 1 || d === 10) && r.hole === "ENHC")
     return "Dealer blackjack takes both split bets here. Drawing carries less expected loss.";
   if (soft)
     return "The ace can drop to 1, so another card cannot bust this hand.";
+  if (total === 11 && d === 10 && r.hole === "ENHC")
+    return "A dealer ace takes both units on a double. Hitting limits that exposure.";
   if (total < 12)
     return "You cannot bust on the next card. Drawing keeps the option to improve again.";
   return (

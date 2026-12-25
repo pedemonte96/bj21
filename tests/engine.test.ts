@@ -1,4 +1,11 @@
 import { it, expect } from "vitest";
+import { deal } from "../src/cards";
+it("deals only remaining physical suits after a hit", () => {
+  expect(deal([3], "1", ["3♠", "3♥", "3♦"])).toEqual(["3♣"]);
+  expect(deal([3], "2", ["3♠", "3♥", "3♦", "3♠", "3♥", "3♦", "3♣"])).toEqual([
+    "3♣",
+  ]);
+});
 import {
   engine,
   barcelona,
@@ -77,6 +84,49 @@ it("keeps composition and basic strategy distinct", () => {
 it("gives each opening decision finite legal action values for Barcelona", () => {
   const e = engine(barcelona);
   expect(e.groups.size).toBe(330);
+  // Fixed regression oracle, columns 2–10, A. Production never looks up these moves.
+  const oracle: Record<string, string> = {};
+  for (let n = 5; n <= 19; n++)
+    oracle["Hard " + n] =
+      n <= 8
+        ? "HHHHHHHHHH"
+        : n === 9
+          ? "HDDDDHHHHH"
+          : n === 10 || n === 11
+            ? "DDDDDDDDHH"
+            : n === 12
+              ? "HHSSSHHHHH"
+              : n <= 16
+                ? "SSSSSHHHHH"
+                : "SSSSSSSSSS";
+  for (let n = 13; n <= 20; n++)
+    oracle["Soft " + n] =
+      n <= 17 ? "HHHHHHHHHH" : n === 18 ? "SSSSSSSHHH" : "SSSSSSSSSS";
+  const pairs = [
+    "PPPPPPPPPH",
+    "PPPPPPHHHH",
+    "PPPPPPHHHH",
+    "HHHPPHHHHH",
+    "DDDDDDDDHH",
+    "PPPPPHHHHH",
+    "PPPPPPHHHH",
+    "PPPPPPPPHH",
+    "PPPPPSPPSS",
+    "SSSSSSSSSS",
+  ];
+  pairs.forEach((row, i) => {
+    const v = i === 0 ? "A" : String(i + 1);
+    oracle["Pair " + v + "," + v] = row;
+  });
+  for (const [name, row] of Object.entries(oracle)) {
+    const moves = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"].map(
+      (up) => {
+        const action = best(e.chart(name + " v " + up));
+        return action === "Split" ? "P" : action[0];
+      },
+    );
+    expect(moves.join(""), name).toBe(row);
+  }
   for (const { cards, d } of e.pool) {
     const v = e.evaluate(cards, d);
     expect(Object.keys(v).sort()).toEqual(legal(barcelona, cards).sort());

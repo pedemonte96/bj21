@@ -208,6 +208,11 @@ export function useData(original: Data) {
       setStatus(dirty.current ? "Sync pending" : "Synced with GitHub");
     } catch (e) {
       dirty.current = true;
+      if (e instanceof Error && e.message === "Sign in again") {
+        localStorage.removeItem(syncKey);
+        enable(false);
+        known.current.clear();
+      }
       setStatus(
         e instanceof Error && e.message.length < 28
           ? e.message

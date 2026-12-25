@@ -24,7 +24,11 @@ function pips(n: number) {
     ...center.map((y) => [50, y]),
   ];
 }
-export function deal(values: number[], decks: string) {
+export function deal(
+  values: number[],
+  decks: string,
+  exposed: string[] = [],
+): string[] {
   const used = new Map<number, string[]>();
   return values.map((v) => {
     const pool =
@@ -32,6 +36,11 @@ export function deal(values: number[], decks: string) {
       (v === 10 ? ["10", "J", "Q", "K"] : [face(v)])
         .flatMap((f) => suits.map((s) => f + s))
         .flatMap((c) => Array(Number(decks) || 1).fill(c));
+    if (decks !== "∞" && !used.has(v))
+      for (const id of exposed) {
+        const index = pool.indexOf(id);
+        if (index !== -1) pool.splice(index, 1);
+      }
     used.set(v, pool);
     const i = Math.floor(Math.random() * pool.length);
     return decks === "∞" ? pool[i] : pool.splice(i, 1)[0];
