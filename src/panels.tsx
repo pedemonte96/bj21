@@ -446,6 +446,7 @@ export function Analytics({
   chart,
   focus,
 }: { entries: History } & Omit<Props, "history">) {
+  const [recent, setRecent] = useState(false);
   const [range, days] = useState(0),
     [mode, choose] = useState("All modes"),
     [id, pick] = useState(ruleId(chart.r));
@@ -468,11 +469,12 @@ export function Analytics({
   // Normalized exponential weights avoid a zero-valued initialization prior.
   // Standardized metrics use self-normalized importance sampling (p/q).
   const decay = Math.pow(0.5, 1 / 50);
-  let count = 0, right = 0, time = 0, mass = 0, weightedRight = 0, weightedLoss = 0;
+  let count = 0, right = 0, time = 0, mass = 0, weightedRight = 0, weightedLoss = 0, rawLoss = 0;
   const labels = history.map((_, i) => "#" + (i + 1));
   const series = history.map((x) => {
     count = decay * count + 1;
     right = decay * right + Number(correct(x));
+    rawLoss = decay * rawLoss + x.loss;
     time = decay * time + x.ms / 1000;
     const w = x.q > 0 && x.p > 0 && x.mode !== "Drill" && x.cards.length === 2 ? x.p / x.q : 0;
     mass = decay * mass + w;
@@ -482,9 +484,11 @@ export function Analytics({
       cost: mass > 0 ? weightedLoss / mass : NaN,
       natural: mass > 0 ? weightedRight / mass : NaN,
       accuracy: right / count,
+      loss: rawLoss / count,
       time: time / count,
     };
   });
+  const summary = recent ? series.at(-1) ?? st : st;
   const pool = chart.e.pool;
   const costly = [...groups]
     .map(([key, g]) => ({
@@ -551,21 +555,28 @@ export function Analytics({
         </div>
       ) : (
         <>
+          <div className="row">
+            <small>Performance summary</small>
+            <select aria-label="Summary weighting" value={recent ? "recent" : "all"} onChange={(e) => setRecent(e.target.value === "recent")}>
+              <option value="all">All selected</option>
+              <option value="recent">Recent · EWMA 50</option>
+            </select>
+          </div>
           <div className="kpis">
             {Object.entries({
               "Optimal house edge": baseline ? pct(baseline.edge, 2) : "—",
-              "Estimated casino loss": baseline && Number.isFinite(st.cost) ? pct(baseline.edge + baseline.eligible * st.cost, 2) : "—",
-              "Standardized loss": pct(st.cost, 2),
-              "Standardized accuracy": pct(st.natural),
+              "Estimated casino loss": baseline && Number.isFinite(summary.cost) ? pct(baseline.edge + baseline.eligible * summary.cost, 2) : "—",
+              "Standardized loss": pct(summary.cost, 2),
+              "Standardized accuracy": pct(summary.natural),
               Decisions: st.n,
               Mastery: active ? pct(mastered / chart.e.groups.size) : "—",
               Coverage: active ? pct(groups.size / chart.e.groups.size) : "—",
               "Reviews due (seen)": due,
-              "Mean loss": pct(st.loss, 2),
-              Accuracy: pct(st.accuracy),
+              "Mean loss": pct(summary.loss, 2),
+              Accuracy: pct(summary.accuracy),
               "Total loss": st.total.toFixed(2) + " u",
               "Streak / best": st.streak + " / " + st.record,
-              "Median time": st.median.toFixed(2) + " s",
+              [recent ? "Mean time (EWMA)" : "Median time"]: (recent ? series.at(-1)!.time : st.median).toFixed(2) + " s",
               "95th percentile": st.p95.toFixed(2) + " s",
               "Cells seen": groups.size,
               Mastered: mastered,
@@ -579,7 +590,7 @@ export function Analytics({
           <details>
             <summary>How to read these numbers</summary>
             <p>
-              Optimal house edge includes player naturals and automatic dealer blackjack outcomes. Estimated casino loss adds your standardized opening-decision loss multiplied by the probability of reaching a decision. Both assume optimal continuation, a fresh shoe and the active rules; split EV is approximate. They are expected losses per initial wager, not realized results.\n            </p><p>\n              Standardized estimates use each deal’s natural probability divided
+              Recent weights performance metrics exponentially with a 50-decision half-life, matching the plots. Counts, coverage, mastery, total loss, streak and 95th percentile remain based on the selected history. All selected uses the full filtered history. Optimal house edge includes player naturals and automatic dealer blackjack outcomes. Estimated casino loss adds your standardized opening-decision loss multiplied by the probability of reaching a decision. Both assume optimal continuation, a fresh shoe and the active rules; split EV is approximate. They are expected losses per initial wager, not realized results.\n            </p><p>\n              Standardized estimates use each deal’s natural probability divided
               by its training probability. They exclude drills and follow-up
               hits. Estimates can fluctuate with limited data. Mastery requires four successful spaced recalls without a subsequent mistake. One unit
               is the initial stake.
