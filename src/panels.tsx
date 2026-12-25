@@ -322,10 +322,20 @@ function Trend({
     max = Math.max(...data);
   const fmt = (v: number) =>
     Number.isFinite(v) ? v.toFixed(unit === "s" ? 1 : 2) + unit : "—";
+  const span = max - min;
+  const step = span > 0 ? Math.pow(10, Math.floor(Math.log10(span / 2))) : 1;
+  const tickStep = ([1, 2, 2.5, 5, 10].find((v) => v * step >= span / 2) ?? 10) * step;
+  const low = span === 0 ? min : Math.floor(min / tickStep) * tickStep;
+  const high = span === 0 ? max : Math.ceil(max / tickStep) * tickStep;
+  const ticks = high === low ? [low] : Array.from({ length: Math.round((high - low) / tickStep) + 1 }, (_, i) => low + i * tickStep);
+  const yAt = (v: number) => high === low ? 44 : 78 - 68 * (v - low) / (high - low);
+  const axisFmt = (v: number) => Number(v.toPrecision(4)).toString() + unit;
+  const xAt = (i: number) => series.length === 1 ? 171 : 48 + 246 * i / (series.length - 1);
+  const xTicks = [...new Set([0, Math.floor((series.length - 1) / 2), series.length - 1])];
   const points = series
     .map((v, i) => ({
-      x: series.length === 1 ? 150 : 6 + (288 * i) / (series.length - 1),
-      y: max === min ? 44 : 78 - (68 * (v - min)) / (max - min),
+      x: xAt(i),
+      y: yAt(v),
       v,
       i,
     }))
@@ -339,7 +349,7 @@ function Trend({
       </div>
       {points.length ? (
         <>
-          <svg viewBox="0 0 300 88" aria-label={title} role="img"
+          <svg viewBox="0 0 300 102" aria-label={title} role="img"
             style={{ touchAction: "pan-y", cursor: "crosshair" }}
             onPointerMove={(event) => {
               const svg = event.currentTarget;
@@ -357,13 +367,14 @@ function Trend({
             onPointerLeave={(event) => { if (event.pointerType === "mouse") setHover(null); }}
             onPointerCancel={() => setHover(null)}
           >
-            {[10, 44, 78].map((y) => (
-              <path
-                key={y}
-                d={"M0 " + y + "h300"}
-                stroke="#ffffff17"
-                strokeDasharray="3 3"
-              />
+            {ticks.map((v) => (
+              <g key={v}>
+                <text x="40" y={yAt(v)} textAnchor="end" dominantBaseline="middle" fill="currentColor" opacity=".7" fontSize="9">{axisFmt(v)}</text>
+                <path d={"M48 " + yAt(v) + "H294"} stroke="#ffffff17" strokeDasharray="3 3" />
+              </g>
+            ))}
+            {xTicks.map((i, j) => (
+              <text key={i} x={xAt(i)} y="97" textAnchor={xTicks.length === 1 ? "middle" : j === 0 ? "start" : j === xTicks.length - 1 ? "end" : "middle"} fill="currentColor" opacity=".7" fontSize="9">{labels[i]}</text>
             ))}
             <polyline
               fill="none"
@@ -380,19 +391,13 @@ function Trend({
             ))}
             {selected && (
               <g pointerEvents="none">
-                <path d={"M" + selected.x + " 0V88"} stroke="currentColor" strokeOpacity=".5" strokeDasharray="3 3" />
+                <path d={"M" + selected.x + " 10V78"} stroke="currentColor" strokeOpacity=".5" strokeDasharray="3 3" />
                 <circle cx={selected.x} cy={selected.y} r="5" fill="currentColor" stroke="#0c1213" strokeWidth="1.5" />
               </g>
             )}
           </svg>
           {selected && <div className="row" aria-live="polite"><small>{labels[selected.i]}</small><b>{fmt(selected.v)}</b></div>}
-          <div className="row">
-            <small>{labels[0]}</small>
-            <small>
-              {fmt(min)} – {fmt(max)}
-            </small>
-            <small>{labels.at(-1)}</small>
-          </div>
+
         </>
       ) : (
         <p>No eligible decisions</p>
