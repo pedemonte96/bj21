@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+.env*
+*.local
+*.csv
+bj21*.json
+decisions/
+coverage/
+playwright-report/
+test-results/
