@@ -317,6 +317,14 @@ function Trend({
   labels: string[];
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const plotRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (!plotRef.current?.contains(event.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, []);
   const data = series.filter(Number.isFinite);
   const min = Math.min(...data),
     max = Math.max(...data);
@@ -349,7 +357,7 @@ function Trend({
       </div>
       {points.length ? (
         <>
-          <svg viewBox="0 0 300 102" aria-label={title} role="img"
+          <svg ref={plotRef} viewBox="0 0 300 102" aria-label={title} role="img"
             style={{ touchAction: "pan-y", cursor: "crosshair" }}
             onPointerMove={(event) => {
               const svg = event.currentTarget;
