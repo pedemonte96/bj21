@@ -457,13 +457,15 @@ function TimeHistogram({ history }: { history: History }) {
     { label: "Mean", v: mean, color: "#f5bd72", dash: "5 2" },
     { label: "P95", v: quantile(.95), color: "#94a3b8", dash: "2 3" },
   ] : [];
-  // Equal-width bins on a linear seconds axis; include every observation.
-  const max = n ? Math.max(1, data[n - 1]) : 1;
-  const target = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(n))));
+  // Trim only the displayed distribution; reference statistics use the full sample.
+  const cutoff = n ? quantile(.999) : 0;
+  const visible = data.filter(v => v <= cutoff);
+  const max = visible.length ? Math.max(1, visible[visible.length - 1], mean) : 1;
+  const target = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(visible.length))));
   const scale = Math.pow(10, Math.floor(Math.log10(max / target)));
   const step = ([1, 2, 2.5, 5, 10].find((v) => v * scale >= max / target) ?? 10) * scale;
   const bins = Array.from({ length: Math.max(1, Math.ceil(max / step)) }, () => 0);
-  for (const v of data) bins[Math.min(bins.length - 1, Math.floor(v / step))]++;
+  for (const v of visible) bins[Math.min(bins.length - 1, Math.floor(v / step))]++;
   const peak = Math.max(1, ...bins);
   const end = bins.length * step;
   const x = (v: number) => 34 + 258 * v / end;
@@ -474,7 +476,7 @@ function TimeHistogram({ history }: { history: History }) {
         <option value={200}>Last 200</option><option value={0}>All selected</option>
       </select>
     </div>
-    <p>{n} decisions · Frequency distribution</p>
+    <p>{visible.length}/{n} decisions · ≤ P99.9</p>
     {n > 0 && <>
       <svg viewBox="0 0 300 122" role="img" aria-label="Decision time histogram in seconds">
         {[0, Math.round(peak / 2), peak].filter((v,i,a) => a.indexOf(v) === i).map(v => <g key={v}>
