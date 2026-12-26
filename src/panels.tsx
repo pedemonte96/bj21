@@ -556,10 +556,12 @@ export function Analytics({
   const due = [...groups.values()].filter((g) => mastery(g).overdue).length;
   return (
     <>
-      <div className="heading">
-        <h1>Analytics</h1>
-        <div className="tools">
+      <div className="heading"><h1>Analytics</h1></div>
+      <div style={{display:"grid",gap:12,marginBottom:16}}>
+        <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:10}}>
+          <label style={{display:"grid",gap:5,minWidth:0}}><small>Date range</small>
           <select
+            style={{width:"100%",minWidth:0}}
             aria-label="Date range"
             value={range}
             onChange={(e) => days(+e.target.value)}
@@ -569,8 +571,9 @@ export function Analytics({
                 {t ? t + " days" : "All time"}
               </option>
             ))}
-          </select>
-          <select
+          </select></label>
+          <label style={{display:"grid",gap:5,minWidth:0}}><small>Practice mode</small><select
+            style={{width:"100%",minWidth:0}}
             aria-label="Filter practice mode"
             value={mode}
             onChange={(e) => choose(e.target.value)}
@@ -578,11 +581,11 @@ export function Analytics({
             {["All modes", ...modes].map((m) => (
               <option key={m}>{m}</option>
             ))}
-          </select>
+          </select></label>
         </div>
-      </div>
-      <select
+      <label style={{display:"grid",gap:5,minWidth:0}}><small>Table rules</small><select
         className="wide"
+        style={{width:"100%",minWidth:0}}
         aria-label="Filter table rules"
         value={id}
         onChange={(e) => pick(e.target.value)}
@@ -594,7 +597,14 @@ export function Analytics({
             {k.split("/").slice(3, -1).join(" / ")}
           </option>
         ))}
-      </select>
+      </select></label>
+      <label style={{display:"grid",gap:5,minWidth:0}}><small>Performance summary</small>
+        <select style={{width:"100%",minWidth:0}} aria-label="Summary weighting" value={recent ? "recent" : "all"} onChange={(e) => setRecent(e.target.value === "recent")}>
+          <option value="all">All selected</option>
+          <option value="recent">Recent · EWMA 50</option>
+        </select>
+      </label>
+      </div>
       {!st.n ? (
         <div className="box empty">
           <h2>No decisions yet</h2>
@@ -605,13 +615,6 @@ export function Analytics({
         </div>
       ) : (
         <>
-          <div className="row">
-            <small>Performance summary</small>
-            <select aria-label="Summary weighting" value={recent ? "recent" : "all"} onChange={(e) => setRecent(e.target.value === "recent")}>
-              <option value="all">All selected</option>
-              <option value="recent">Recent · EWMA 50</option>
-            </select>
-          </div>
           <div className="kpis">
             {Object.entries({
               "Optimal house edge": baseline ? pct(baseline.edge, 2) : "—",
