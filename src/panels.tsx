@@ -441,6 +441,56 @@ function casinoBaseline(chart: Chart) {
   }
   return { edge: -(automatic + eligible * decisionEV), eligible };
 }
+function TimeHistogram({ history }: { history: History }) {
+  const [window, setWindow] = useState(200);
+  const values = history.map((x) => x.ms / 1000).filter((v) => Number.isFinite(v) && v >= 0);
+  const data = (window ? values.slice(-window) : values).sort((a, b) => a - b);
+  const n = data.length;
+  const quantile = (p: number) => {
+    const i = (n - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+    return data[lo] + (i - lo) * (data[hi] - data[lo]);
+  };
+  const mean = n ? data.reduce((a, b) => a + b, 0) / n : 0;
+  const refs = n ? [
+    { label: "P5", v: quantile(.05), color: "#94a3b8", dash: "2 3" },
+    { label: "Median", v: quantile(.5), color: "#65e6b5", dash: "" },
+    { label: "Mean", v: mean, color: "#f5bd72", dash: "5 2" },
+    { label: "P95", v: quantile(.95), color: "#94a3b8", dash: "2 3" },
+  ] : [];
+  // Equal-width bins on a linear seconds axis; include every observation.
+  const max = n ? Math.max(1, data[n - 1]) : 1;
+  const target = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(n))));
+  const scale = Math.pow(10, Math.floor(Math.log10(max / target)));
+  const step = ([1, 2, 2.5, 5, 10].find((v) => v * scale >= max / target) ?? 10) * scale;
+  const bins = Array.from({ length: Math.max(1, Math.ceil(max / step)) }, () => 0);
+  for (const v of data) bins[Math.min(bins.length - 1, Math.floor(v / step))]++;
+  const peak = Math.max(1, ...bins);
+  const end = bins.length * step;
+  const x = (v: number) => 34 + 258 * v / end;
+  const y = (v: number) => 100 - 86 * v / peak;
+  return <div className="box trend">
+    <div className="row"><h2>Decision times</h2>
+      <select aria-label="Histogram sample" value={window} onChange={(e) => setWindow(+e.target.value)}>
+        <option value={200}>Last 200</option><option value={0}>All selected</option>
+      </select>
+    </div>
+    <p>{n} decisions · Frequency distribution</p>
+    {n > 0 && <>
+      <svg viewBox="0 0 300 122" role="img" aria-label="Decision time histogram in seconds">
+        {[0, Math.round(peak / 2), peak].filter((v,i,a) => a.indexOf(v) === i).map(v => <g key={v}>
+          <text x="29" y={y(v)} textAnchor="end" dominantBaseline="middle" fill="currentColor" opacity=".7" fontSize="9">{v}</text>
+          <path d={"M34 " + y(v) + "H292"} stroke="currentColor" strokeOpacity=".15" strokeDasharray="3 3"/>
+        </g>)}
+        {bins.map((v,i) => <rect key={i} x={x(i*step)+.5} y={y(v)} width={Math.max(0,258/bins.length-1)} height={100-y(v)} fill="currentColor" opacity=".45"><title>{(i*step).toFixed(2)}–{((i+1)*step).toFixed(2)} s: {v} decisions</title></rect>)}
+        {refs.map(ref => <path key={ref.label} d={"M"+x(ref.v)+" 10V100"} stroke={ref.color} strokeWidth="1.5" strokeDasharray={ref.dash}/>)}
+        {[0,end/2,end].map((v,i) => <text key={i} x={x(v)} y="115" textAnchor={i===0?"start":i===2?"end":"middle"} fill="currentColor" opacity=".7" fontSize="9">{Number(v.toPrecision(3))}s</text>)}
+      </svg>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+        {refs.map(ref => <div key={ref.label} className="row"><small style={{color:ref.color}}>{ref.label}</small><b>{ref.v.toFixed(2)} s</b></div>)}
+      </div>
+    </>}
+  </div>;
+}
 export function Analytics({
   entries,
   chart,
@@ -628,6 +678,7 @@ export function Analytics({
               ),
             )}
           </div>
+          <TimeHistogram history={history} />
           <div className="two">
             <div className="box">
               <h2>Accuracy by hand</h2>
