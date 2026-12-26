@@ -86,6 +86,17 @@ const letters = {
   Split: "P",
   Surrender: "R",
 };
+// Accuracy is a mastery-oriented scale: even 75% still needs practice.
+function heatColor(score: number, metric: string) {
+  const v = Math.max(0, Math.min(1, score));
+  const stops = metric === "Accuracy"
+    ? [[0, 0, 65, 29], [.5, 5, 68, 34], [.75, 29, 65, 34], [.9, 48, 62, 31], [1, 150, 58, 30]]
+    : [[0, 0, 65, 29], [.5, 28, 65, 34], [.75, 48, 62, 31], [1, 150, 58, 30]];
+  const i = Math.max(1, stops.findIndex(s => s[0] >= v));
+  const a = stops[i - 1], b = stops[i], t = (v - a[0]) / (b[0] - a[0]);
+  const mix = (j: number) => a[j] + t * (b[j] - a[j]);
+  return `hsl(${mix(1)} ${mix(2)}% ${mix(3)}%)`;
+}
 function Matrix({
   chart,
   focus,
@@ -172,9 +183,7 @@ function Matrix({
                           heat && st.n
                             ? {
                                 background:
-                                  "hsl(" +
-                                  Math.floor(score * 145) +
-                                  " 43% 27%)",
+                                  heatColor(score, metric),
                               }
                             : {}
                         }
