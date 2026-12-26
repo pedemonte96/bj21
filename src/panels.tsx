@@ -470,8 +470,8 @@ function TimeHistogram({ history }: { history: History }) {
   const end = bins.length * step;
   const x = (v: number) => 34 + 258 * v / end;
   const y = (v: number) => 100 - 86 * v / peak;
-  return <div className="box trend">
-    <div className="row"><h2>Decision times</h2>
+  return <div className="box trend time-histogram">
+    <div className="histogram-heading"><h2>Decision times</h2>
       <select aria-label="Histogram sample" value={window} onChange={(e) => setWindow(+e.target.value)}>
         <option value={200}>Last 200</option><option value={0}>All selected</option>
       </select>
@@ -487,8 +487,8 @@ function TimeHistogram({ history }: { history: History }) {
         {refs.map(ref => <path key={ref.label} d={"M"+x(ref.v)+" 10V100"} stroke={ref.color} strokeWidth="1.5" strokeDasharray={ref.dash}/>)}
         {[0,end/2,end].map((v,i) => <text key={i} x={x(v)} y="115" textAnchor={i===0?"start":i===2?"end":"middle"} fill="currentColor" opacity=".7" fontSize="9">{Number(v.toPrecision(3))}s</text>)}
       </svg>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-        {refs.map(ref => <div key={ref.label} className="row"><small style={{color:ref.color}}>{ref.label}</small><b>{ref.v.toFixed(2)} s</b></div>)}
+      <div className="histogram-legend">
+        {refs.map(ref => <div key={ref.label}><small><span style={{borderTopColor:ref.color,borderTopStyle:ref.dash ? "dashed" : "solid"}} />{ref.label}</small><b>{ref.v.toFixed(2)} s</b></div>)}
       </div>
     </>}
   </div>;
@@ -557,9 +557,9 @@ export function Analytics({
   const random = history.filter((x) => (x.mode === "Random" || x.mode === "Exam") && x.cards.length === 2);
   const due = [...groups.values()].filter((g) => mastery(g).overdue).length;
   return (
-    <>
+    <div className="analytics">
       <div className="heading"><h1>Analytics</h1></div>
-      <div style={{display:"grid",gap:12,marginBottom:16}}>
+      <div className="analytics-filters">
         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:10}}>
           <label style={{display:"grid",gap:5,minWidth:0}}><small>Date range</small>
           <select
@@ -651,14 +651,17 @@ export function Analytics({
               is the initial stake.
             </p>
           </details>
+          <section className="analytics-section">
           <h2>Random / exam benchmark</h2>
-          <div className="box">
+          <div className="box benchmark">
             <p>Opening decisions only; adaptive and drill results excluded. Windows require the full sample.</p>
             {[50, 100, 500].map((n) => {
               const s = stats(random.slice(-n));
               return <div className="row" key={n}><span>Last {n} ({Math.min(n, random.length)}/{n})</span><b>{random.length < n ? "—" : pct(s.accuracy) + " · " + pct(s.loss, 2) + " loss · " + s.median.toFixed(1) + " s"}</b></div>;
             })}
           </div>
+          </section>
+          <section className="analytics-section">
           <h2>Progress</h2>
           <p>
             Exponentially weighted trends, updated after each decision. Half-life: 50 attempts. Standardized estimates correct for sampling probabilities; early estimates may be noisy.
@@ -684,6 +687,7 @@ export function Analytics({
             )}
           </div>
           <TimeHistogram history={history} />
+          </section>
           <div className="two">
             <div className="box">
               <h2>Accuracy by hand</h2>
@@ -737,7 +741,7 @@ export function Analytics({
           )}
         </>
       )}
-    </>
+    </div>
   );
 }
 const labels: Record<keyof Rules, string> = {
