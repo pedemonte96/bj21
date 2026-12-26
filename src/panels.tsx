@@ -467,10 +467,10 @@ function TimeHistogram({ history }: { history: History }) {
     { label: "P95", v: quantile(.95), color: "#94a3b8", dash: "2 3" },
   ] : [];
   // Trim only the displayed distribution; reference statistics use the full sample.
-  const cutoff = n ? quantile(.999) : 0;
+  const cutoff = n ? quantile(.99) : 0;
   const visible = data.filter(v => v <= cutoff);
   const max = visible.length ? Math.max(1, visible[visible.length - 1], mean) : 1;
-  const target = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(visible.length))));
+  const target = Math.min(60, Math.max(30, Math.ceil(3 * Math.sqrt(visible.length))));
   const scale = Math.pow(10, Math.floor(Math.log10(max / target)));
   const step = ([1, 2, 2.5, 5, 10].find((v) => v * scale >= max / target) ?? 10) * scale;
   const bins = Array.from({ length: Math.max(1, Math.ceil(max / step)) }, () => 0);
@@ -485,7 +485,7 @@ function TimeHistogram({ history }: { history: History }) {
         <option value={200}>Last 200</option><option value={0}>All selected</option>
       </select>
     </div>
-    <p>{visible.length}/{n} decisions · ≤ P99.9</p>
+    <p>{visible.length}/{n} decisions · ≤ P99</p>
     {n > 0 && <>
       <svg viewBox="0 0 300 122" role="img" aria-label="Decision time histogram in seconds">
         {[0, Math.round(peak / 2), peak].filter((v,i,a) => a.indexOf(v) === i).map(v => <g key={v}>
